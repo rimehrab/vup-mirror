@@ -30,6 +30,11 @@ xbps takes a package from the first repo that has it, and VUP ships its own
 
 ## What the sync checks
 
+- The category list comes from VUP's `vup/srcpkgs/` on every run. A new
+  category shows up once VUP has built it; a removed one drops out and its
+  packages are deleted from the release. If a category's release exists but
+  its index is briefly missing (VUP mid-upload), the run waits and then fails
+  rather than deleting anything.
 - Each upstream category must be signed with the key pinned in `vup.pem`. If VUP
   ever rotates keys the sync stops instead of quietly trusting the new one.
 - Packages are only taken from the category their template currently lives in,

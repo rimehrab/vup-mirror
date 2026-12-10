@@ -109,17 +109,33 @@ def layout():
     return {p.name: cat.name for cat in root.iterdir() if cat.is_dir() for p in cat.iterdir()}
 
 
+def upstream_tags():
+    out = subprocess.run(["git", "-C", str(UPSTREAM_SRC), "ls-remote", "--tags", "origin"],
+                         capture_output=True, text=True, check=True).stdout
+    return {l.split("refs/tags/", 1)[1] for l in out.splitlines() if "refs/tags/" in l}
+
+
 def build(work):
     work.mkdir(parents=True, exist_ok=True)
     (work / "repo").mkdir(exist_ok=True)
     where = layout()
     head, meta, chosen = None, None, {}
 
+    tags = upstream_tags()
+
     for cat in sorted(set(where.values())):
-        blob = fetch(f"https://github.com/{UPSTREAM}/releases/download/{cat}-{ARCH}-current/{REPODATA}")
-        if blob is None:
-            log(f"{cat}: nothing built for {ARCH}")
+        if f"{cat}-{ARCH}-current" not in tags:
+            log(f"{cat}: nothing built for {ARCH} yet")
             continue
+        # The release exists, so a missing index means VUP is mid-upload.
+        # Wait it out, and never treat it as "category gone".
+        for wait in (0, 30, 60, 120):
+            time.sleep(wait)
+            blob = fetch(f"https://github.com/{UPSTREAM}/releases/download/{cat}-{ARCH}-current/{REPODATA}")
+            if blob is not None:
+                break
+        else:
+            sys.exit(f"{cat}: release has no {REPODATA} right now, leaving the mirror alone")
         files = unpack(blob)
         if plistlib.loads(files["index-meta.plist"]).get("public-key") != KEY:
             sys.exit(f"{cat}: signed with a key that isn't vup.pem, refusing to mirror it")
