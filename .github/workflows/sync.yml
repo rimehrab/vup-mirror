@@ -1,0 +1,46 @@
+name: sync
+
+on:
+  schedule:
+    - cron: "23 */6 * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [x86_64] # add aarch64 here if you ever need it
+    concurrency:
+      group: sync-${{ matrix.arch }}
+      cancel-in-progress: false
+    env:
+      ARCH: ${{ matrix.arch }}
+      MIRROR: ${{ github.repository }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check out VUP templates
+        uses: actions/checkout@v7
+        with:
+          repository: VUP-Linux/vup
+          path: upstream
+
+      - name: Merge category indexes
+        run: python3 sync.py build work
+
+      - name: Let xbps read the result
+        run: |
+          docker run --rm -e XBPS_ARCH="$ARCH" \
+            -v "$PWD/work:/work:ro" -v "$PWD/check.sh:/check.sh:ro" \
+            ghcr.io/void-linux/void-glibc:latest sh /check.sh
+
+      - name: Publish
+        run: python3 sync.py publish work
