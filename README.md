@@ -14,7 +14,7 @@ it carries VUP's own public key, so xbps verifies everything against the same
 
 ```
 # /etc/xbps.d/20-vup.conf
-repository=https://github.com/OWNER/vup/releases/download/x86_64-current
+repository=https://github.com/rimehrab/vup-mirror/releases/download/x86_64-current
 ```
 
 ```
